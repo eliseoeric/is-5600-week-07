@@ -1,49 +1,68 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect } from "react";
 import Card from './Card'
 import Button from './Button'
 import Search from './Search'
+import { BASE_URL } from '../config';
 
-const CardList = ({ data }) => {
-  // define the limit state variable and set it to 10
+const CardList = () => {
   const limit = 10;
 
-  // Define the offset state variable and set it to 0
   const [offset, setOffset] = useState(0);
-  // Define the products state variable and set it to the default dataset
-  const [products, setProducts] = useState(data);
+  const [products, setProducts] = useState([]);
+  const [tag, setTag] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const fetchProducts = () => {
+    setLoading(true);
+    const tagQuery = tag ? `&tag=${encodeURIComponent(tag)}` : '';
+    fetch(`${BASE_URL}/products?offset=${offset}&limit=${limit}${tagQuery}`)
+      .then((res) => res.json())
+      .then((data) => {
+        setProducts(Array.isArray(data) ? data : []);
+      })
+      .catch(() => setProducts([]))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    setProducts(data.slice(offset, offset + limit));
-  }, [offset, limit, data])
+    fetchProducts();
+  }, [offset, tag]);
+
+  useEffect(() => {
+    document.title = tag ? `Prints tagged ${tag}` : 'Prints';
+  }, [tag]);
 
   const filterTags = (tagQuery) => {
-    const filtered = data.filter(product => {
-      if (!tagQuery) {
-        return product
-      }
+    setOffset(0);
+    setTag(tagQuery || '');
+  };
 
-      return product.tags.find(({title}) => title === tagQuery)
-    })
-
-    setOffset(0)
-    setProducts(filtered)
-  }
-
+  const page = Math.floor(offset / limit) + 1;
 
   return (
-    <div className="cf pa2">
-      <Search handleSearch={filterTags}/>
-      <div className="mt2 mb2">
-      {products && products.map((product) => (
-          <Card key={product._id} {...product} />
-        ))}
+    <section className="catalog" aria-labelledby="catalog-heading">
+      <h1 id="catalog-heading" className="visually-hidden">Print catalog</h1>
+      <Search filter={filterTags}/>
+      <div aria-live="polite">
+        {loading && <div className="spinner" role="status" aria-label="Loading prints"></div>}
+        {!loading && products.length === 0 && (
+          <p className="empty">No prints match that tag.</p>
+        )}
+        {!loading && (
+          <div className="grid">
+            {products.map((product) => (
+              <Card key={product._id} {...product} />
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="flex items-center justify-center pa4">
-        <Button text="Previous" handleClick={() => setOffset(offset - limit)} />
-        <Button text="Next" handleClick={() => setOffset(offset + limit)} />
+      <div className="pager">
+        <Button text="Previous" handleClick={() => setOffset(Math.max(0, offset - limit))} disabled={offset === 0} />
+        <span className="page-label">Page {page}</span>
+        <Button text="Next" handleClick={() => setOffset(offset + limit)} disabled={!loading && products.length < limit} />
       </div>
-    </div>
+    </section>
   )
 }
 

@@ -1,42 +1,57 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BASE_URL } from '../config';
+
+const productName = (product) => {
+  if (!product || typeof product === 'string') return product || '';
+  return product.description || product.alt_description || product._id;
+};
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  /**
-   * TODO
-   * 1. Create a `fetchOrders` function that retrieves all orders from the database
-   * 2. Using the `useEffect` hook, update the existing `orders` state object when `fetchOrders` is complete
-   **/ 
-
+  useEffect(() => {
+    document.title = 'Orders · Prints';
+    fetch(`${BASE_URL}/orders`)
+      .then((res) => res.json())
+      .then((data) => {
+        setOrders(Array.isArray(data) ? data : []);
+      })
+      .catch(() => setOrders([]))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
-    <div className="center mw7 ba mv4">
-      <div className="bg-white pa3 mb3">
-        <h2 className="f2 mb2">Orders</h2>
-        <table className="w-100">
-          <thead>
-            <tr>
-              <th className="tl pv2">Order ID</th>
-              <th className="tl pv2">Buyer Email</th>
-              <th className="tl pv2">Products</th>
-              <th className="tl pv2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders && orders.map((order) => (
-              <tr key={order._id}>
-                <td className="tl pv2">{order._id}</td>
-                <td className="tl pv2">{order.buyerEmail}</td>
-                <td className="tl pv2">{order.products.join(', ')}</td>
-                <td className="tl pv2">{order.status}</td>
+    <section className="panel" aria-labelledby="orders-heading">
+      <h1 id="orders-heading">Orders</h1>
+      {loading && <div className="spinner" role="status" aria-label="Loading orders"></div>}
+      {!loading && orders.length === 0 && <p className="empty">No orders yet.</p>}
+      {!loading && orders.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <caption className="visually-hidden">Orders you have placed</caption>
+            <thead>
+              <tr>
+                <th scope="col">Order ID</th>
+                <th scope="col">Buyer email</th>
+                <th scope="col">Products</th>
+                <th scope="col">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+            </thead>
+            <tbody>
+              {orders.map((order) => (
+                <tr key={order._id}>
+                  <td className="id-cell">{order._id}</td>
+                  <td>{order.buyerEmail}</td>
+                  <td>{Array.isArray(order.products) ? order.products.map(productName).join(', ') : ''}</td>
+                  <td><span className="badge">{order.status}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 };
 

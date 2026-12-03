@@ -54,7 +54,8 @@ async function list(options: ListOptions = {}): Promise<OrderDocument[]> {
   const orders = await Order.find(query)
     .sort({ _id: 1 })
     .skip(offset)
-    .limit(limit);
+    .limit(limit)
+    .populate('products');
 
   return orders;
 }

@@ -13,6 +13,7 @@ const initialState = {
 const ADD_ITEM = 'ADD_ITEM'
 const REMOVE_ITEM = 'REMOVE_ITEM'
 const UPDATE_ITEM_QUANTITY = 'UPDATE_ITEM_QUANTITY'
+const CLEAR_CART = 'CLEAR_CART'
 
 // Define the reducer
 const cartReducer = (state, action) => {
@@ -49,7 +50,38 @@ const cartReducer = (state, action) => {
         ),
       }
       return updatedState
-    
+    case UPDATE_ITEM_QUANTITY: {
+      const { id, quantity } = payload;
+      const currentItem = state.itemsById[id];
+      if (!currentItem) return state;
+
+      // Quantity is set directly. A value below 1 removes the item.
+      if (quantity < 1) {
+        return {
+          ...state,
+          itemsById: Object.entries(state.itemsById)
+            .filter(([key]) => key !== id)
+            .reduce((obj, [key, value]) => {
+              obj[key] = value;
+              return obj;
+            }, {}),
+          allItems: state.allItems.filter((itemId) => itemId !== id),
+        };
+      }
+
+      return {
+        ...state,
+        itemsById: {
+          ...state.itemsById,
+          [id]: {
+            ...currentItem,
+            quantity,
+          },
+        },
+      };
+    }
+    case CLEAR_CART:
+      return initialState
     default:
       return state
   }
@@ -69,14 +101,24 @@ const CartProvider = ({ children }) => {
     dispatch({ type: ADD_ITEM, payload: product })
   }
 
-  // todo Update the quantity of an item in the cart
-  const updateItemQuantity = (productId, quantity) => {
-    // todo
+  const clearCart = () => {
+    dispatch({ type: CLEAR_CART })
   }
 
-  // todo Get the total price of all items in the cart
+  // Set an item's quantity. This replaces the current quantity.
+  const updateItemQuantity = (productId, quantity) => {
+    dispatch({
+      type: UPDATE_ITEM_QUANTITY,
+      payload: { id: productId, quantity },
+    });
+  }
+
+  // Sum price * quantity for every item in the cart
   const getCartTotal = () => {
-    // todo
+    return getCartItems().reduce(
+      (total, item) => total + item.price * item.quantity,
+      0
+    );
   }
 
   const getCartItems = () => {
@@ -88,6 +130,7 @@ const CartProvider = ({ children }) => {
       value={{
         cartItems: getCartItems(),
         addToCart,
+        clearCart,
         updateItemQuantity,
         removeFromCart,
         getCartTotal,

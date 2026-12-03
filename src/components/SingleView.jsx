@@ -1,45 +1,55 @@
-import React from 'react'
-import { useParams } from 'react-router-dom';
-import '../App.css';
+import React, { useState, useEffect } from 'react'
+import { Link, useParams } from 'react-router-dom';
+import { BASE_URL } from '../config';
+import AddToCart from './AddToCart';
 
-
-export default function SingleView({data}) {
-  // get the id from the url using useParams
+export default function SingleView() {
   const { id } = useParams();
-  
-  // get the product from the data using the id
-  const product = data.find(product => product.id === id);
+  const [product, setProduct] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setProduct(null);
+    fetch(`${BASE_URL}/products/${id}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (active) setProduct(data);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    const title = product?.description || product?.alt_description;
+    document.title = title ? `${title} · Prints` : 'Print · Prints';
+  }, [product]);
+
+  if (!product) return (<div className="spinner" role="status" aria-label="Loading print"></div>);
 
   const { user } = product;
-
-  const title = product.description ?? product.alt_description;
-  const style = {
-    backgroundImage: `url(${product.urls["regular"]})`
-  }
+  const title = product.description || product.alt_description || 'Untitled print';
+  const artist = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
 
   return (
-    <article class="bg-white center mw7 ba b--black-10 mv4">
-      <div class="pv2 ph3">
-        <div class="flex items-center">
-          <img src={user?.profile_image?.medium} class="br-100 h3 w3 dib" alt={user.instagram_username} />
-          <h1 class="ml3 f4">{user.first_name} {user.last_name}</h1>
-        </div>
+    <article className="detail">
+      <div className="artist">
+        {user?.profile_image?.medium && (
+          <img className="avatar" src={user.profile_image.medium} alt="" />
+        )}
+        <p className="kicker">{artist}</p>
       </div>
-      <div class="aspect-ratio aspect-ratio--4x3">
-        <div class="aspect-ratio--object cover" style={style}></div>
+      <img className="detail-photo" src={product.urls?.regular} alt={title} />
+      <div className="detail-body">
+        <p className="muted">Product {id}</p>
+        <h1>{title}</h1>
+        <p className="muted">{product.likes} likes</p>
+        <Link className="back-link" to="/">Back to all prints</Link>
       </div>
-      <div class="pa3 flex justify-between">
-        <div class="mw6">
-          <h1 class="f6 ttu tracked">Product ID: {id}</h1>
-          <a href={`/products/${id}`} class="link dim lh-title">{title}</a>
-        </div>
-        <div class="gray db pv2">&hearts;<span>{product.likes}</span></div>
-      </div>
-      <div className="pa3 flex justify-end">
-        <span className="ma2 f4">${product.price}</span>
-        {/* TODO Implement the AddToCart button */}
+      <div className="buy-row">
+        <p className="price">${product.price}</p>
+        <AddToCart product={product} />
       </div>
     </article>
-
   )
 }

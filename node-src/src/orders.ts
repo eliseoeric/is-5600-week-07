@@ -1,83 +1,59 @@
-import cuid from 'cuid';
-import * as db from './db';
-import { ProductDocument } from './products';
-
-type OrderStatus = 'CREATED' | 'PENDING' | 'COMPLETED';
-
-interface OrderDocument extends db.Document {
+import cuid from "cuid";
+import { Schema, model } from "mongoose";
+import * as Products from "./products";
+export type OrderStatus = "CREATED" | "PENDING" | "COMPLETED";
+export interface OrderFields {
   _id: string;
   buyerEmail: string;
-  products: string[] | ProductDocument[];
+  products: string[];
   status: OrderStatus;
 }
-
-interface ListOptions {
-  offset?: number;
-  limit?: number;
-  productId?: string;
-  status?: OrderStatus;
+const Order = model<OrderFields>(
+  "Order",
+  new Schema<OrderFields>({
+    _id: { type: String, default: cuid },
+    buyerEmail: {
+      type: String,
+      required: true,
+      trim: true,
+      match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+    },
+    products: {
+      type: [{ type: String, ref: "Product" }],
+      required: true,
+      validate: {
+        validator: (ids: string[]) => ids.length > 0 && ids.length <= 10000,
+        message: "Order must have 1 to 10000 products",
+      },
+    },
+    status: {
+      type: String,
+      index: true,
+      default: "CREATED",
+      enum: ["CREATED", "PENDING", "COMPLETED"],
+    },
+  })
+);
+export async function list({
+  offset = 0,
+  limit = 25,
+}: { offset?: number; limit?: number } = {}) {
+  if (limit === 0) return [];
+  return Order.find().sort({ _id: -1 }).skip(offset).limit(limit).exec();
 }
-
-const Order = db.model<OrderDocument>('Order', {
-  _id: { type: String, default: cuid },
-  buyerEmail: { type: String, required: true },
-  products: [{
-    type: String,
-    ref: 'Product', // ref will automatically fetch associated products for us
-    index: true,
-    required: true
-  }],
-  status: {
-    type: String,
-    index: true,
-    default: 'CREATED' as OrderStatus,
-    enum: ['CREATED', 'PENDING', 'COMPLETED']
+export async function get(id: string) {
+  return Order.findById(id).populate("products").exec();
+}
+export async function create(fields: Partial<OrderFields>) {
+  if (Array.isArray(fields.products)) {
+    const ids = Array.from(new Set(fields.products));
+    for (const id of ids) {
+      if (!(await Products.get(id)))
+        throw Object.assign(new Error("Order contains an unknown product"), {
+          status: 400,
+        });
+    }
   }
-});
-
-async function list(options: ListOptions = {}): Promise<OrderDocument[]> {
-  const { offset = 0, limit = 25, productId, status } = options;
-
-  const productQuery = productId ? {
-    products: productId
-  } : {};
-
-  const statusQuery = status ? {
-    status: status,
-  } : {};
-
-  const query = {
-    ...productQuery,
-    ...statusQuery
-  };
-
-  const orders = await Order.find(query)
-    .sort({ _id: 1 })
-    .skip(offset)
-    .limit(limit);
-
-  return orders;
-}
-
-/**
- * Get an order
- */
-async function get(_id: string): Promise<OrderDocument | null> {
-  return Order.findById(_id).populate('products');
-}
-
-/**
- * Create an order
- */
-async function create(fields: Partial<OrderDocument>): Promise<OrderDocument> {
   const order = await Order.create(fields);
-  return order.populate('products');
+  return order.populate("products");
 }
-
-export {
-  create,
-  get,
-  list,
-  OrderDocument,
-  OrderStatus
-};

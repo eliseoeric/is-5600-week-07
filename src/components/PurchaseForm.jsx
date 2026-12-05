@@ -1,50 +1,72 @@
-import React, {useContext} from 'react'
-import { useCart } from '../state/CartProvider'
-import { BASE_URL } from '../config';
-
-export default function PurchaseForm({filter}) {
-  const { cartItems  } = useCart();
-
-  const [ buyerEmail, setBuyerEmail ] = React.useState('')
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-
-    const products = cartItems.map((item) => item._id);
-
-    const order = {
-      buyerEmail,
-      products,
-      status: "PENDING",
-    };
-    
-    // post cart to orders API
-    fetch(`${BASE_URL}/orders`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(order),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        console.log('Order created:', data);
-      })
-      .catch((error) => {
-        console.error('Error creating order:', error);
+import React, { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { request } from "../api";
+import { useCart } from "../state/CartProvider";
+export default function PurchaseForm() {
+  const { cartItems, clearCart } = useCart();
+  const [buyerEmail, setBuyerEmail] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const submitting = useRef(false);
+  const navigate = useNavigate();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (submitting.current || !cartItems.length || !buyerEmail.trim()) return;
+    submitting.current = true;
+    setPending(true);
+    setError("");
+    try {
+      // The supplied order schema stores product IDs. Repeating each ID preserves quantity.
+      const products = cartItems.flatMap((item) =>
+        Array(item.quantity).fill(item._id)
+      );
+      const order = await request("/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          buyerEmail: buyerEmail.trim(),
+          products,
+          status: "PENDING",
+        }),
       });
-    
-  }
-
+      if (!order?._id) throw new Error("The server did not confirm the order");
+      clearCart();
+      navigate("/orders", { state: { createdOrderId: order._id } });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  };
   return (
-    <form className="pt4 pb4 pl2 black-80 w-50" onSubmit={handleSubmit}>
-      <fieldset className="cf bn ma0 pa0">
-        <div className="cf mb2">
-          <input className="f6 f5-l input-reset fl black-80 ba b--black-20 bg-white pa3 lh-solid w-100 w-70-l br2-ns br--left-ns" placeholder='Email Address' value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} type="email" />
-          <input className="f6 f5-l button-reset fl pv3 tc bn bg-animate bg-black-70 hover-bg-black white pointer w-100 w-30-l br2-ns br--right-ns" type="submit" value="Purchase" />
-        </div>
-        <small id="name-desc" className="f6 black-60 db mb2">Enter your email address to complete purchase</small>
-    </fieldset>
+    <form onSubmit={handleSubmit} className="pv3">
+      <label htmlFor="buyer-email" className="db mb2">
+        Email address
+      </label>
+      <input
+        id="buyer-email"
+        type="email"
+        required
+        value={buyerEmail}
+        onChange={(event) => setBuyerEmail(event.target.value)}
+        className="pa2 ba br2 mr2"
+      />
+      <button
+        type="submit"
+        disabled={pending || !cartItems.length}
+        className="pa2 ba br2 bg-white pointer"
+      >
+        {pending ? "Submitting..." : "Purchase"}
+      </button>
+      <small className="db mt2 gray">
+        Course demo checkout; no payment is collected.
+      </small>
+      {error && (
+        <p role="alert">
+          Order was not confirmed: {error}. Your cart has been kept.
+        </p>
+      )}
     </form>
-  )
+  );
 }

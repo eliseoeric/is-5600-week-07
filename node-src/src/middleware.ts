@@ -1,46 +1,30 @@
-import { Request, Response, NextFunction } from 'express';
-
-/**
- * Set the CORS headers on the response object
- */
-function cors(req: Request, res: Response, next: NextFunction): void {
-  const origin = req.headers.origin;
-
-  // Set the CORS headers
-  res.setHeader('Access-Control-Allow-Origin', origin || '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, PUT, DELETE, OPTIONS, XMODIFY');
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Max-Age', '86400');
-  res.setHeader('Access-Control-Allow-Headers', 'X-Requested-With, X-HTTP-Method-Override, Content-Type, Accept');
-
+import { Request, Response, NextFunction } from "express";
+export function cors(req: Request, res: Response, next: NextFunction): void {
+  res.setHeader("Access-Control-Allow-Origin", req.headers.origin || "*");
+  res.vary("Origin");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type,Accept");
+  if (req.method === "OPTIONS") {
+    res.status(204).end();
+    return;
+  }
   next();
 }
-
-/**
- * Handle errors
- */
-function handleError(err: Error, req: Request, res: Response, next: NextFunction): void {
-  // Log the error to our server's console
-  console.error(err);
-
-  // If the response has already been sent, we can't send another response
-  if (res.headersSent) {
-    return next(err);
-  }
-
-  // Send a 500 error response
-  res.status(500).json({ error: "Internal Error Occurred" });
-}
-
-/**
- * Send a 404 response if no route is found
- */
-function notFound(req: Request, res: Response): void {
+export function notFound(req: Request, res: Response): void {
   res.status(404).json({ error: "Not Found" });
 }
-
-export {
-  cors,
-  handleError,
-  notFound
-};
+export function handleError(
+  err: Error & { status?: number },
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  if (res.headersSent) return next(err);
+  const status = ["ValidationError", "CastError"].includes(err.name)
+    ? 400
+    : err.status || 500;
+  if (status === 500) console.error(err);
+  res
+    .status(status)
+    .json({ error: status === 500 ? "Internal Error Occurred" : err.message });
+}

@@ -1,8 +1,25 @@
-import { Request, Response, NextFunction } from 'express';
-import * as path from 'path';
-import * as Products from './products';
-import * as Orders from './orders';
-import autoCatch from './lib/auto-catch';
+import { Request, Response, NextFunction } from "express";
+import * as path from "path";
+import * as Products from "./products";
+import * as Orders from "./orders";
+import autoCatch from "./lib/auto-catch";
+
+function pagination(req: Request) {
+  const result: { offset: number; limit: number } = { offset: 0, limit: 25 };
+  for (const key of ["offset", "limit"] as const) {
+    const value = req.query[key];
+    if (value === undefined) continue;
+    if (
+      typeof value !== "string" ||
+      !/^\d+$/.test(value) ||
+      !Number.isSafeInteger(Number(value))
+    ) {
+      throw Object.assign(new Error("Invalid pagination"), { status: 400 });
+    }
+    result[key] = Number(value);
+  }
+  return result;
+}
 
 interface QueryParams {
   offset?: number;
@@ -14,25 +31,34 @@ interface QueryParams {
  * Handle the root route
  */
 function handleRoot(req: Request, res: Response): void {
-  res.sendFile(path.join(__dirname, '/index.html'));
+  res.sendFile(path.join(__dirname, "/index.html"));
 }
 
 /**
  * List all products
  */
 async function listProducts(req: Request, res: Response): Promise<void> {
-  const { offset = 0, limit = 25, tag } = req.query as unknown as QueryParams;
-  res.json(await Products.list({
-    offset: Number(offset),
-    limit: Number(limit),
-    tag
-  }));
+  const { offset, limit } = pagination(req);
+  const tag = req.query.tag;
+  if (tag !== undefined && typeof tag !== "string")
+    throw Object.assign(new Error("Invalid tag"), { status: 400 });
+  res.json(
+    await Products.list({
+      offset: Number(offset),
+      limit: Number(limit),
+      tag,
+    })
+  );
 }
 
 /**
  * Get a single product
  */
-async function getProduct(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+async function getProduct(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<Response | void> {
   const { id } = req.params;
 
   const product = await Products.get(id);
@@ -54,7 +80,11 @@ async function createProduct(req: Request, res: Response): Promise<void> {
 /**
  * Edit a product
  */
-async function editProduct(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+async function editProduct(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<Response | void> {
   const { id } = req.params;
   const product = await Products.edit(id, req.body);
   if (!product) {
@@ -66,9 +96,13 @@ async function editProduct(req: Request, res: Response, next: NextFunction): Pro
 /**
  * Delete a product
  */
-async function deleteProduct(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+async function deleteProduct(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<Response | void> {
   const { id } = req.params;
-  const product = await Products.remove(id);
+  const product = await Products.destroy(id);
   if (!product) {
     return next();
   }
@@ -87,11 +121,13 @@ async function createOrder(req: Request, res: Response): Promise<void> {
  * List all orders
  */
 async function listOrders(req: Request, res: Response): Promise<void> {
-  const { offset = 0, limit = 25 } = req.query as unknown as QueryParams;
-  res.json(await Orders.list({
-    offset: Number(offset),
-    limit: Number(limit)
-  }));
+  const { offset, limit } = pagination(req);
+  res.json(
+    await Orders.list({
+      offset: Number(offset),
+      limit: Number(limit),
+    })
+  );
 }
 
 export default autoCatch({
@@ -102,5 +138,5 @@ export default autoCatch({
   editProduct,
   deleteProduct,
   createOrder,
-  listOrders
+  listOrders,
 });

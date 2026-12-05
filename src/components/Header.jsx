@@ -1,23 +1,33 @@
-import React, {useContext} from 'react';
+import React from "react";
 import { Link } from "react-router-dom";
-
-const Header = () => {
-  
-  const totalItems = 0;
-
+import { useCart } from "../state/CartProvider";
+export default function Header() {
+  const { cartItems } = useCart();
+  const totalItems = cartItems.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
   return (
-    <nav className="dt w-100 border-box pa3 ph5-ns">
-      <a className="dtc v-mid mid-gray link dim w-25" href="/" title="Home">
-        <img src="https://img.logoipsum.com/280.svg" className="dib w2 h2 br-100" alt="Site Name" />
-      </a>
-      <div className="dtc v-mid w-75 tr">
-        <Link className="link dim dark-gray f6 f5-ns dib mr3 mr4-ns" to="/" title="Products">Products</Link>
-        <Link className="link dim dark-gray f6 f5-ns dib mr3 mr4-ns" to="/orders" title="/orders">Orders</Link>
-        <Link className="link dim dark-gray f6 f5-ns dib" to="/cart" title="Cart">Cart <span class="ba b--black-20 br-pill pa2">{totalItems}</span></Link>
-      </div>
-    </nav>
-
+    <header className="bb b--black-10 mb3">
+      <nav
+        aria-label="Main navigation"
+        className="flex flex-wrap items-center justify-between pa3"
+      >
+        <Link className="f3 fw6 dark-gray no-underline mr3" to="/">
+          Fullstack Prints
+        </Link>
+        <div className="pv2">
+          <Link className="link dark-gray mr3" to="/">
+            Products
+          </Link>
+          <Link className="link dark-gray mr3" to="/orders">
+            Orders
+          </Link>
+          <Link className="link dark-gray" to="/cart">
+            Cart ({totalItems})
+          </Link>
+        </div>
+      </nav>
+    </header>
   );
 }
-
-export default Header;

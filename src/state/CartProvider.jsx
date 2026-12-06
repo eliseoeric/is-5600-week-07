@@ -3,7 +3,7 @@ import React, { useReducer, useContext } from 'react'
 // Initialize the context
 const CartContext = React.createContext()
 
-// Definte the default state
+// Define the default state
 const initialState = {
   itemsById: {},
   allItems: [],
@@ -18,8 +18,8 @@ const UPDATE_ITEM_QUANTITY = 'UPDATE_ITEM_QUANTITY'
 const cartReducer = (state, action) => {
   const { payload } = action;
   switch (action.type) {
-    case ADD_ITEM:
-      console.log({state, action})
+    case ADD_ITEM: {
+      console.log({ state, action })
       const newState = {
         ...state,
         itemsById: {
@@ -35,7 +35,9 @@ const cartReducer = (state, action) => {
         allItems: Array.from(new Set([...state.allItems, action.payload._id])),
       };
       return newState
-    case REMOVE_ITEM:
+    }
+
+    case REMOVE_ITEM: {
       const updatedState = {
         ...state,
         itemsById: Object.entries(state.itemsById)
@@ -49,7 +51,38 @@ const cartReducer = (state, action) => {
         ),
       }
       return updatedState
-    
+    }
+
+    case UPDATE_ITEM_QUANTITY: {
+      const { id, quantity } = payload;
+      const existingItem = state.itemsById[id];
+
+      // Item not in the cart: nothing to update
+      if (!existingItem) return state;
+
+      // Quantity of 0 or less: remove the item from the cart
+      if (quantity <= 0) {
+        const { [id]: removed, ...remainingItems } = state.itemsById;
+        return {
+          ...state,
+          itemsById: remainingItems,
+          allItems: state.allItems.filter((itemId) => itemId !== id),
+        };
+      }
+
+      // Directly SET the new quantity (not add to it)
+      return {
+        ...state,
+        itemsById: {
+          ...state.itemsById,
+          [id]: {
+            ...existingItem,
+            quantity: quantity,
+          },
+        },
+      };
+    }
+
     default:
       return state
   }
@@ -69,18 +102,24 @@ const CartProvider = ({ children }) => {
     dispatch({ type: ADD_ITEM, payload: product })
   }
 
-  // todo Update the quantity of an item in the cart
+  // Update the quantity of an item in the cart
   const updateItemQuantity = (productId, quantity) => {
-    // todo
-  }
-
-  // todo Get the total price of all items in the cart
-  const getCartTotal = () => {
-    // todo
+    dispatch({
+      type: UPDATE_ITEM_QUANTITY,
+      payload: { id: productId, quantity },
+    })
   }
 
   const getCartItems = () => {
     return state.allItems.map((itemId) => state.itemsById[itemId]) ?? [];
+  }
+
+  // Get the total price of all items in the cart
+  const getCartTotal = () => {
+    return getCartItems().reduce(
+      (total, item) => total + Number(item.price) * item.quantity,
+      0
+    );
   }
 
   return (
@@ -100,4 +139,4 @@ const CartProvider = ({ children }) => {
 
 const useCart = () => useContext(CartContext)
 
-export { CartProvider, useCart }
+export { CartProvider, useCart, CartContext }

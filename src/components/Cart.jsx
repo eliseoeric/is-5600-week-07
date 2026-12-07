@@ -1,67 +1,71 @@
-import React, { useContext } from 'react';
+import React from 'react';
+import { useCart } from '../state/CartProvider';
 import PurchaseForm from './PurchaseForm';
 
-const Cart = () => {
-  // TODO - get cart items from context
-  const cartItems = [];
-  const removeFromCart = () => {};
-  const updateItemQuantity = () => {};
-  const getCartTotal = () => {};
+export default function Cart() {
+  const { cartItems, updateItemQuantity, removeFromCart, getCartTotal } = useCart();
 
   return (
-    <div className="center mw7 mv4">
-      <div className="bg-white pa3 mb3">
-        <h2 className="f2 mb2">Cart</h2>
-        <table className="w-100 ba pa2">
+    <main className="center mw7 mv4 pa3">
+      <h2 className="f2 mb3">Cart</h2>
+
+      {cartItems.length === 0 ? (
+        <p>Your cart is empty.</p>
+      ) : (
+        <table className="w-100 ba b--black-20 pa2">
           <thead>
             <tr>
               <th className="tl pv2">Product</th>
-              <th className="tr pv2">Quantity</th>
-              <th className="tr pv2">Price</th>
+              <th className="tc pv2">Quantity</th>
+              <th className="tr pv2">Subtotal</th>
               <th className="tr pv2">Action</th>
             </tr>
           </thead>
           <tbody>
-            {cartItems && cartItems.map((item) => (
+            {cartItems.map(item => (
               <tr key={item._id}>
-                <td className="tl pv2">{item.description}</td>
-                <td className="tr pv2">
-                  <a
-                    className="pointer ba b--black-10 pv1 ph2 mr2"
-                    onClick={() => updateItemQuantity(item._id, -1)}
+                <td className="tl pv2">
+                  {item.description || item.alt_description || 'Untitled print'}
+                </td>
+                <td className="tc pv2">
+                  <button
+                    type="button"
+                    aria-label="Decrease quantity"
+                    disabled={item.quantity === 1}
+                    onClick={() => updateItemQuantity(item._id, item.quantity - 1)}
                   >
-                    -
-                  </a>
-                  {item.quantity}
-                  <a
-                    className="pointer ba b--black-10 pv1 ph2 ml2"
-                    onClick={() => updateItemQuantity(item._id, 1)}
+                    −
+                  </button>
+                  <span className="mh2">{item.quantity}</span>
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    onClick={() => updateItemQuantity(item._id, item.quantity + 1)}
                   >
                     +
-                  </a>
+                  </button>
                 </td>
-                <td className="tr pv2">${item.price * item.quantity}</td>
                 <td className="tr pv2">
-                  <a
-                    className="pointer ba b--black-10 pv1 ph2"
-                    onClick={() => removeFromCart(item)}
-                  >
+                  ${(item.price * item.quantity).toFixed(2)}
+                </td>
+                <td className="tr pv2">
+                  <button type="button" onClick={() => removeFromCart(item)}>
                     Remove
-                  </a>
+                  </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="tr f4 mv3">
-          Total: ${getCartTotal().toFixed(2)}
-        </div>
-      </div>
-      <div className="flex justify-end pa3 mb3">
-        <PurchaseForm />
-      </div>
-    </div>
-  );
-};
+      )}
 
-export default Cart;
+      <p className="tr f4">Total: ${getCartTotal().toFixed(2)}</p>
+
+      {cartItems.length > 0 && (
+        <div className="flex justify-end">
+          <PurchaseForm />
+        </div>
+      )}
+    </main>
+  );
+}

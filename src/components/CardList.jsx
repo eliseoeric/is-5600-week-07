@@ -1,34 +1,40 @@
+import { BASE_URL } from '../config';
 import React, { useState, useEffect } from 'react'
 import Card from './Card'
 import Button from './Button'
 import Search from './Search'
 
-const CardList = ({ data }) => {
+const CardList = () => {
   // define the limit state variable and set it to 10
   const limit = 10;
 
   // Define the offset state variable and set it to 0
   const [offset, setOffset] = useState(0);
   // Define the products state variable and set it to the default dataset
-  const [products, setProducts] = useState(data);
+  const [products, setProducts] = useState([]);
+  const [tag, setTag] = useState('');
 
   useEffect(() => {
-    setProducts(data.slice(offset, offset + limit));
-  }, [offset, limit, data])
+    const query = new URLSearchParams({
+      offset: String(offset),
+      limit: String(limit)
+    });
+
+    if (tag) query.set('tag', tag);
+
+    fetch(`${BASE_URL}/products?${query}`)
+      .then(res => {
+        if (!res.ok) throw new Error('Unable to load products');
+        return res.json();
+      })
+      .then(setProducts)
+      .catch(console.error);
+  }, [offset, tag]);
 
   const filterTags = (tagQuery) => {
-    const filtered = data.filter(product => {
-      if (!tagQuery) {
-        return product
-      }
-
-      return product.tags.find(({title}) => title === tagQuery)
-    })
-
-    setOffset(0)
-    setProducts(filtered)
-  }
-
+    setOffset(0);
+    setTag(tagQuery);
+  };
 
   return (
     <div className="cf pa2">
@@ -40,8 +46,8 @@ const CardList = ({ data }) => {
       </div>
 
       <div className="flex items-center justify-center pa4">
-        <Button text="Previous" handleClick={() => setOffset(offset - limit)} />
-        <Button text="Next" handleClick={() => setOffset(offset + limit)} />
+        <Button text="Previous" handleClick={() => setOffset(Math.max(0, offset - limit))} />
+        <Button text="Next" handleClick={() => products.length === limit && setOffset(offset + limit)} />
       </div>
     </div>
   )

@@ -18,7 +18,7 @@ interface ListOptions {
   status?: OrderStatus;
 }
 
-const Order = db.model<OrderDocument>('Order', {
+const Order = db.model<OrderDocument>('Order', new db.Schema<OrderDocument>({
   _id: { type: String, default: cuid },
   buyerEmail: { type: String, required: true },
   products: [{
@@ -33,7 +33,7 @@ const Order = db.model<OrderDocument>('Order', {
     default: 'CREATED' as OrderStatus,
     enum: ['CREATED', 'PENDING', 'COMPLETED']
   }
-});
+}));
 
 async function list(options: ListOptions = {}): Promise<OrderDocument[]> {
   const { offset = 0, limit = 25, productId, status } = options;

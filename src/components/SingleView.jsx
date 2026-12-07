@@ -1,45 +1,120 @@
-import React from 'react'
-import { useParams } from 'react-router-dom';
-import '../App.css';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { BASE_URL } from '../config';
+import { useCart } from '../state/CartProvider';
 
-
-export default function SingleView({data}) {
-  // get the id from the url using useParams
+export default function SingleView() {
   const { id } = useParams();
-  
-  // get the product from the data using the id
-  const product = data.find(product => product.id === id);
+  const { addToCart } = useCart();
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [added, setAdded] = useState(false);
 
-  const { user } = product;
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const title = product.description ?? product.alt_description;
-  const style = {
-    backgroundImage: `url(${product.urls["regular"]})`
+    async function fetchProduct() {
+      setLoading(true);
+      setError('');
+      setProduct(null);
+      setAdded(false);
+
+      try {
+        const response = await fetch(
+          `${BASE_URL}/products/${encodeURIComponent(id)}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            response.status === 404
+              ? 'Product not found.'
+              : 'Unable to load this product.'
+          );
+        }
+
+        const data = await response.json();
+        if (!controller.signal.aborted) {
+          setProduct(data);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(err.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchProduct();
+    return () => controller.abort();
+  }, [id]);
+
+  if (loading) return <p className="pa4">Loading product…</p>;
+
+  if (error) {
+    return (
+      <main className="pa4">
+        <p role="alert">{error}</p>
+        <Link to="/">Back to products</Link>
+      </main>
+    );
   }
 
+  if (!product) return <p className="pa4">Product not found.</p>;
+
+  const title =
+    product.description ||
+    product.alt_description ||
+    'Untitled print';
+
+  const user = product.user || {};
+
   return (
-    <article class="bg-white center mw7 ba b--black-10 mv4">
-      <div class="pv2 ph3">
-        <div class="flex items-center">
-          <img src={user?.profile_image?.medium} class="br-100 h3 w3 dib" alt={user.instagram_username} />
-          <h1 class="ml3 f4">{user.first_name} {user.last_name}</h1>
-        </div>
+    <article className="bg-white center mw7 ba b--black-10 mv4">
+      <div className="pv2 ph3">
+        <h1 className="f4">
+          {user.first_name} {user.last_name}
+        </h1>
       </div>
-      <div class="aspect-ratio aspect-ratio--4x3">
-        <div class="aspect-ratio--object cover" style={style}></div>
-      </div>
-      <div class="pa3 flex justify-between">
-        <div class="mw6">
-          <h1 class="f6 ttu tracked">Product ID: {id}</h1>
-          <a href={`/products/${id}`} class="link dim lh-title">{title}</a>
-        </div>
-        <div class="gray db pv2">&hearts;<span>{product.likes}</span></div>
-      </div>
-      <div className="pa3 flex justify-end">
-        <span className="ma2 f4">${product.price}</span>
-        {/* TODO Implement the AddToCart button */}
+
+      <img
+        src={product.urls?.regular}
+        alt={title}
+        className="db w-100"
+      />
+
+      <div className="pa3">
+        <h2 className="f4">{title}</h2>
+        <p>{product.likes ?? 0} likes</p>
+        <p className="b">
+          Price: ${Number(product.price).toFixed(2)}
+        </p>
+
+        <button
+          type="button"
+          className="pa3 bg-black white bn pointer"
+          onClick={() => {
+            addToCart(product);
+            setAdded(true);
+          }}
+        >
+          Add to Cart
+        </button>
+
+        {added && (
+          <p role="status">
+            Added to cart. <Link to="/cart">View cart</Link>
+          </p>
+        )}
+
+        <p>
+          <Link to="/">Back to products</Link>
+        </p>
       </div>
     </article>
-
-  )
+  );
 }

@@ -1,14 +1,18 @@
-import React, {useContext} from 'react'
+import React from 'react'
 import { useCart } from '../state/CartProvider'
 import { BASE_URL } from '../config';
+import { useNavigate } from 'react-router-dom';
 
 export default function PurchaseForm({filter}) {
-  const { cartItems  } = useCart();
+  const { cartItems, removeFromCart } = useCart();
+  const navigate = useNavigate();
 
   const [ buyerEmail, setBuyerEmail ] = React.useState('')
 
   const handleSubmit = (e) => {
     e.preventDefault()
+
+    if (cartItems.length === 0) return;
 
     const products = cartItems.map((item) => item._id);
 
@@ -29,6 +33,9 @@ export default function PurchaseForm({filter}) {
       .then((res) => res.json())
       .then((data) => {
         console.log('Order created:', data);
+        // clear the cart and show the orders page
+        cartItems.forEach((item) => removeFromCart(item));
+        navigate('/orders');
       })
       .catch((error) => {
         console.error('Error creating order:', error);

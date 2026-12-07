@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BASE_URL } from '../config';
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
 
-  /**
-   * TODO
-   * 1. Create a `fetchOrders` function that retrieves all orders from the database
-   * 2. Using the `useEffect` hook, update the existing `orders` state object when `fetchOrders` is complete
-   **/ 
+  // Retrieve all orders from the Node API
+  const fetchOrders = async () => {
+    try {
+      const res = await fetch(`${BASE_URL}/orders`);
+      const data = await res.json();
+      setOrders(data);
+    } catch (err) {
+      console.error('Error fetching orders:', err);
+    }
+  };
+
+  // Fetch orders once when the component mounts
+  useEffect(() => {
+    fetchOrders();
+  }, []);
 
 
   return (
@@ -29,7 +39,7 @@ const Orders = () => {
               <tr key={order._id}>
                 <td className="tl pv2">{order._id}</td>
                 <td className="tl pv2">{order.buyerEmail}</td>
-                <td className="tl pv2">{order.products.join(', ')}</td>
+                <td className="tl pv2">{order.products.map((p) => (typeof p === 'string' ? p : p._id)).join(', ')}</td>
                 <td className="tl pv2">{order.status}</td>
               </tr>
             ))}

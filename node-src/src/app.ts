@@ -37,7 +37,7 @@ Products.list().then((products) => {
     if (products.length === 0) {
         console.log('No products found, loading from file');
         fs.readFile(productsFile, 'utf-8').then((data) => {
-            const products = JSON.parse(data);
+            const products: Partial<Products.ProductDocument>[] = JSON.parse(data);
             products.forEach((product) => {
                 if (!product.price) {
                     product.price = Math.floor(Math.random() * 100) + 1; // Set random price between 1 and 100
@@ -54,7 +54,7 @@ Products.list().then((products) => {
                             _id: cuid(),
                             buyerEmail: `buyer${i}@example.com`,
                             products: [products[Math.floor(Math.random() * products.length)]._id],
-                            status: 'CREATED'
+                            status: 'CREATED' as const
                         };
                         console.log('Creating order', order);
                         Orders.create(order);

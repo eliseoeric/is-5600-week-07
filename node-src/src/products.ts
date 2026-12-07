@@ -26,7 +26,7 @@ interface ProductTag {
   title: string;
 }
 
-interface ProductDocument extends db.Document {
+export interface ProductDocument extends db.Document {
   _id: string;
   description?: string;
   alt_description?: string;
@@ -39,7 +39,7 @@ interface ProductDocument extends db.Document {
 }
 
 // Define our Product Model
-const Product = db.model<ProductDocument>('Product', {
+const Product = db.model<ProductDocument>('Product', new db.Schema<ProductDocument>({
   _id: { type: String, default: cuid },
   description: { type: String },
   alt_description: { type: String },
@@ -64,7 +64,7 @@ const Product = db.model<ProductDocument>('Product', {
     title: { type: String, required: true },
   }],
   price: { type: Number, required: true }, 
-});
+}));
 
 interface ListOptions {
   offset?: number;

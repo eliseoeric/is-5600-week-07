@@ -1,45 +1,78 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { BASE_URL } from '../config';
+import AddToCart from './AddToCart';
 import '../App.css';
 
-
-export default function SingleView({data}) {
-  // get the id from the url using useParams
+export default function SingleView() {
   const { id } = useParams();
-  
-  // get the product from the data using the id
-  const product = data.find(product => product.id === id);
+  const [product, setProduct] = useState(null);
+  const [error, setError] = useState('');
 
-  const { user } = product;
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const title = product.description ?? product.alt_description;
-  const style = {
-    backgroundImage: `url(${product.urls["regular"]})`
-  }
+    async function fetchProduct() {
+      setProduct(null);
+      setError('');
+
+      try {
+        const response = await fetch(
+          `${BASE_URL}/products/${encodeURIComponent(id)}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error(`Could not load this print (HTTP ${response.status}).`);
+        }
+
+        const data = await response.json();
+        setProduct(data);
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(err.message);
+        }
+      }
+    }
+
+    fetchProduct();
+    return () => controller.abort();
+  }, [id]);
+
+  if (error) return <p className="pa3" role="alert">{error}</p>;
+  if (!product) return <p className="pa3" role="status">Loading print...</p>;
+
+  const title = product.description || product.alt_description || 'Untitled print';
 
   return (
-    <article class="bg-white center mw7 ba b--black-10 mv4">
-      <div class="pv2 ph3">
-        <div class="flex items-center">
-          <img src={user?.profile_image?.medium} class="br-100 h3 w3 dib" alt={user.instagram_username} />
-          <h1 class="ml3 f4">{user.first_name} {user.last_name}</h1>
+    <article className="bg-white center mw7 ba b--black-10 mv4">
+      <header className="pv2 ph3">
+        <h1 className="f4">
+          {product.user.first_name} {product.user.last_name}
+        </h1>
+      </header>
+
+      <div className="aspect-ratio aspect-ratio--4x3">
+        <img
+          src={product.urls.regular}
+          alt={product.alt_description || title}
+          className="aspect-ratio--object w-100 h-100"
+          style={{ objectFit: 'cover' }}
+        />
+      </div>
+
+      <div className="pa3 flex justify-between">
+        <div>
+          <p className="f6 ttu tracked">Product ID: {product._id}</p>
+          <h2 className="f5 ma0">{title}</h2>
         </div>
+        <span className="gray">♥ {product.likes}</span>
       </div>
-      <div class="aspect-ratio aspect-ratio--4x3">
-        <div class="aspect-ratio--object cover" style={style}></div>
-      </div>
-      <div class="pa3 flex justify-between">
-        <div class="mw6">
-          <h1 class="f6 ttu tracked">Product ID: {id}</h1>
-          <a href={`/products/${id}`} class="link dim lh-title">{title}</a>
-        </div>
-        <div class="gray db pv2">&hearts;<span>{product.likes}</span></div>
-      </div>
-      <div className="pa3 flex justify-end">
+
+      <div className="pa3 flex justify-end items-center">
         <span className="ma2 f4">${product.price}</span>
-        {/* TODO Implement the AddToCart button */}
+        <AddToCart product={product} />
       </div>
     </article>
-
-  )
+  );
 }

@@ -1,50 +1,77 @@
-import React, { useState, useEffect } from 'react'
-import Card from './Card'
-import Button from './Button'
-import Search from './Search'
+import React, { useEffect, useState } from 'react';
+import { BASE_URL } from '../config';
+import Card from './Card';
+import Button from './Button';
+import Search from './Search';
 
-const CardList = ({ data }) => {
-  // define the limit state variable and set it to 10
-  const limit = 10;
+const pageSize = 10;
 
-  // Define the offset state variable and set it to 0
+export default function CardList() {
+  const [products, setProducts] = useState([]);
   const [offset, setOffset] = useState(0);
-  // Define the products state variable and set it to the default dataset
-  const [products, setProducts] = useState(data);
+  const [tag, setTag] = useState('');
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
-    setProducts(data.slice(offset, offset + limit));
-  }, [offset, limit, data])
+    const controller = new AbortController();
 
-  const filterTags = (tagQuery) => {
-    const filtered = data.filter(product => {
-      if (!tagQuery) {
-        return product
+    async function fetchProducts() {
+      // One extra product tells us whether to show the Next button.
+      const params = new URLSearchParams({ offset, limit: pageSize + 1 });
+      if (tag) params.set('tag', tag);
+
+      setProducts([]);
+      setMessage('Loading products...');
+
+      try {
+        const response = await fetch(`${BASE_URL}/products?${params}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Could not load products (HTTP ${response.status}).`);
+        }
+
+        const items = await response.json();
+        setProducts(items);
+        setMessage(items.length ? '' : 'No products found.');
+      } catch (error) {
+        if (!controller.signal.aborted) setMessage(error.message);
       }
+    }
 
-      return product.tags.find(({title}) => title === tagQuery)
-    })
+    fetchProducts();
+    return () => controller.abort();
+  }, [offset, tag]);
 
-    setOffset(0)
-    setProducts(filtered)
+  function filterTags(value) {
+    setTag(value.trim());
+    setOffset(0);
   }
 
+  function changePage(event, nextOffset) {
+    event.preventDefault();
+    setOffset(nextOffset);
+  }
 
   return (
     <div className="cf pa2">
-      <Search handleSearch={filterTags}/>
-      <div className="mt2 mb2">
-      {products && products.map((product) => (
+      <Search filter={filterTags} />
+      {message && <p role="status">{message}</p>}
+
+      <div className="cf mt2 mb2">
+        {products.slice(0, pageSize).map(product => (
           <Card key={product._id} {...product} />
         ))}
       </div>
 
       <div className="flex items-center justify-center pa4">
-        <Button text="Previous" handleClick={() => setOffset(offset - limit)} />
-        <Button text="Next" handleClick={() => setOffset(offset + limit)} />
+        {offset > 0 && (
+          <Button text="Previous" handleClick={e => changePage(e, offset - pageSize)} />
+        )}
+        {products.length > pageSize && (
+          <Button text="Next" handleClick={e => changePage(e, offset + pageSize)} />
+        )}
       </div>
     </div>
-  )
+  );
 }
-
-export default CardList;

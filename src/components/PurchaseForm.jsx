@@ -1,50 +1,86 @@
-import React, {useContext} from 'react'
-import { useCart } from '../state/CartProvider'
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useCart } from '../state/CartProvider';
 import { BASE_URL } from '../config';
 
-export default function PurchaseForm({filter}) {
-  const { cartItems  } = useCart();
+export default function PurchaseForm() {
+  const { cartItems, removeFromCart } = useCart();
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const latestCart = useRef(cartItems);
+  const navigate = useNavigate();
 
-  const [ buyerEmail, setBuyerEmail ] = React.useState('')
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-
-    const products = cartItems.map((item) => item._id);
-
-    const order = {
-      buyerEmail,
-      products,
-      status: "PENDING",
+  useEffect(() => {
+    latestCart.current = cartItems;
+    return () => {
+      latestCart.current = null;
     };
-    
-    // post cart to orders API
-    fetch(`${BASE_URL}/orders`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(order),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        console.log('Order created:', data);
-      })
-      .catch((error) => {
-        console.error('Error creating order:', error);
+  }, [cartItems]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (saving || cartItems.length === 0) return;
+
+    setSaving(true);
+    setError('');
+
+    const products = cartItems.flatMap(item =>
+      Array(item.quantity).fill(item._id)
+    );
+
+    try {
+      const response = await fetch(`${BASE_URL}/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buyerEmail: buyerEmail.trim(),
+          products,
+          status: 'PENDING',
+        }),
       });
-    
+
+      if (!response.ok) {
+        throw new Error(`Could not save the order (HTTP ${response.status}).`);
+      }
+
+      const order = await response.json();
+      if (!latestCart.current) return;
+
+      // Clear the purchased cart after the API confirms the order.
+      // Preserve any edits made while the request was running.
+      if (latestCart.current === cartItems) {
+        cartItems.forEach(removeFromCart);
+      }
+
+      navigate('/orders', { state: { createdOrderId: order._id } });
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+    }
   }
 
   return (
-    <form className="pt4 pb4 pl2 black-80 w-50" onSubmit={handleSubmit}>
-      <fieldset className="cf bn ma0 pa0">
-        <div className="cf mb2">
-          <input className="f6 f5-l input-reset fl black-80 ba b--black-20 bg-white pa3 lh-solid w-100 w-70-l br2-ns br--left-ns" placeholder='Email Address' value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} type="email" />
-          <input className="f6 f5-l button-reset fl pv3 tc bn bg-animate bg-black-70 hover-bg-black white pointer w-100 w-30-l br2-ns br--right-ns" type="submit" value="Purchase" />
-        </div>
-        <small id="name-desc" className="f6 black-60 db mb2">Enter your email address to complete purchase</small>
-    </fieldset>
+    <form className="pa3 w-100" onSubmit={handleSubmit}>
+      <label className="db mb2" htmlFor="buyer-email">Email address</label>
+      <input
+        id="buyer-email"
+        className="pa2 ba b--black-30 mr2"
+        type="email"
+        placeholder="student@example.com"
+        value={buyerEmail}
+        onChange={event => setBuyerEmail(event.target.value)}
+        required
+        disabled={saving}
+      />
+      <button
+        type="submit"
+        className="ph3 pv2 bn bg-dark-blue white pointer"
+        disabled={saving}
+      >
+        {saving ? 'Saving order...' : 'Purchase'}
+      </button>
+      {error && <p role="alert" className="dark-red">{error}</p>}
     </form>
-  )
+  );
 }

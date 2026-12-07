@@ -2,6 +2,7 @@ version: '3.8'
 
 services:
   server:
+    command: sleep infinity
     build: 
       context: .
       dockerfile: Dockerfile
@@ -36,7 +37,8 @@ services:
     # (Adding the "ports" property to this file will not forward from a Codespace.)
   
   app:
-    image: mcr.microsoft.com/devcontainers/universal:2
+    command: sleep infinity
+    image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
     working_dir: /src
     volumes:
       - ../..:/workspaces:cached
